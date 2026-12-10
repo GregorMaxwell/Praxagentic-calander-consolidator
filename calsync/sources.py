@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import logging
+import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -76,6 +78,47 @@ def _fetch_caldav(src: SourceConfig, start: datetime, end: datetime) -> list[str
 # --------------------------------------------------------------------------
 # Parsing
 # --------------------------------------------------------------------------
+
+#: Properties where calendar services put online-meeting links.
+CALL_LINK_PROPS = (
+    "X-MICROSOFT-SKYPETEAMSMEETINGURL",
+    "X-GOOGLE-CONFERENCE",
+    "CONFERENCE",
+    "X-MICROSOFT-ONLINEMEETINGCONFLINK",
+    "X-MICROSOFT-ONLINEMEETINGEXTERNALLINK",
+    "URL",
+)
+CALL_LINK_RE = re.compile(
+    r"https://[^\s<>\"']*(?:teams\.microsoft\.com|teams\.live\.com|zoom\.us|meet\.google\.com|"
+    r"webex\.com|whereby\.com|gotomeeting\.com|chime\.aws|skype\.com)[^\s<>\"']*",
+    re.IGNORECASE,
+)
+
+
+def html_to_text(raw: str) -> str:
+    text = re.sub(r"(?is)<(script|style).*?</\1>", "", raw)
+    text = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>", "\n", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text)
+    text = re.sub(r"[ \t\xa0]+", " ", text)
+    return re.sub(r"\n\s*\n+", "\n\n", text).strip()
+
+
+def find_call_link(comp, *texts: str) -> str:
+    """Return the first online-meeting link found on the event, or ''."""
+    for prop in CALL_LINK_PROPS:
+        values = comp.get(prop)
+        if values is None:
+            continue
+        for value in values if isinstance(values, list) else [values]:
+            value = str(value).strip()
+            if value.lower().startswith("https://") and (prop != "URL" or CALL_LINK_RE.search(value)):
+                return value
+    for text in texts:
+        match = CALL_LINK_RE.search(text or "")
+        if match:
+            return match.group(0).rstrip(").,;>")
+    return ""
 
 def _to_utc(value: datetime, tz: ZoneInfo) -> datetime:
     if value.tzinfo is None:
@@ -167,8 +210,14 @@ def _component_to_event(comp, src: SourceConfig, tz: ZoneInfo, dedupe: bool):
     busy = str(comp.get("TRANSP", "OPAQUE")).upper() != "TRANSPARENT"
     summary = str(comp.get("SUMMARY", "")).strip() or "(no title)"
     description = str(comp.get("DESCRIPTION", "")).strip()
+    alt_html = str(comp.get("X-ALT-DESC", "")).strip()
+    if alt_html and len(html_to_text(alt_html)) > len(description):
+        description = html_to_text(alt_html)  # Outlook sometimes only fills the HTML version
     location = str(comp.get("LOCATION", "")).strip()
     url = str(comp.get("URL", "")).strip()
+    call_link = find_call_link(comp, description, location, alt_html)
+    if call_link and call_link not in description:
+        description = f"Join: {call_link}\n\n{description}".strip()
 
     # Filters (always evaluated on the real title, before privacy masking)
     if src.skip_free and not busy:

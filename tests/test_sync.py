@@ -229,3 +229,27 @@ def test_titles_with_a_configured_prefix_are_not_copied_again(tmp_path):
     t = MemoryTarget()
     run_sync(cfg, t, now=NOW)
     assert not any("Dentist" in n for n in summaries(t))
+
+
+def test_call_links_and_html_details_are_kept(tmp_path):
+    feed = tmp_path / "live.ics"
+    feed.write_text(
+        "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:x\n"
+        "BEGIN:VEVENT\nUID:t1@live\nDTSTART:20261211T100000Z\nDTEND:20261211T110000Z\n"
+        "SUMMARY:Teams call\nX-MICROSOFT-SKYPETEAMSMEETINGURL:https://teams.live.com/meet/9999\n"
+        "X-ALT-DESC;FMTTYPE=text/html:<p>Agenda: <b>budget</b></p><p>Bring numbers</p>\n"
+        "END:VEVENT\n"
+        "BEGIN:VEVENT\nUID:t2@live\nDTSTART:20261212T100000Z\nDTEND:20261212T110000Z\n"
+        "SUMMARY:Zoom chat\nDESCRIPTION:Dial in here https://us02web.zoom.us/j/123?pwd=abc. Thanks\n"
+        "END:VEVENT\nEND:VCALENDAR\n"
+    )
+    data = {"sources": [{"name": "personal", "type": "ics", "path": str(feed), "add_source_note": False}],
+            "target": {"type": "ics_file"}}
+    t = MemoryTarget()
+    run_sync(parse_config(data, tmp_path / "x.yaml"), t, now=NOW)
+    by = {e.summary: e for e in t.events.values()}
+    teams = by["Teams call"].description
+    assert teams.startswith("Join: https://teams.live.com/meet/9999") and "Agenda: budget" in teams
+    assert "Bring numbers" in teams
+    assert "https://us02web.zoom.us/j/123?pwd=abc" in by["Zoom chat"].description
+    assert not by["Zoom chat"].description.startswith("Join:")  # link already in the text
