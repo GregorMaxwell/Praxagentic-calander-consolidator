@@ -72,6 +72,11 @@ class MicrosoftTarget(Target):
             accounts = app.get_accounts()
             result = app.acquire_token_silent(scopes, account=accounts[0]) if accounts else None
             if not result:
+                if self.cfg.target.get("_interactive", True) is False:
+                    raise RuntimeError(
+                        "Microsoft sign-in is needed (first run, or the saved sign-in expired). "
+                        "Run 'calsync setup' or 'calsync sync' in a terminal to sign in again."
+                    )
                 flow = app.initiate_device_flow(scopes=scopes)
                 if "user_code" not in flow:
                     raise RuntimeError(f"Could not start device sign-in: {flow}")
@@ -92,6 +97,15 @@ class MicrosoftTarget(Target):
         if resp.status_code >= 400:
             raise RuntimeError(f"Graph {method} {url} -> {resp.status_code}: {resp.text[:300]}")
         return resp.json() if resp.content else {}
+
+    def calendar_names(self) -> list[str]:
+        """Names of all calendars in the signed-in account."""
+        names, url = [], f"{self.base}/calendars?$top=100&$select=id,name"
+        while url:
+            data = self._req("GET", url)
+            names.extend(c.get("name", "") for c in data.get("value", []))
+            url = data.get("@odata.nextLink")
+        return names
 
     def _calendar_path(self, name: str | None) -> str:
         if not name:

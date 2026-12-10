@@ -45,13 +45,31 @@ def _fetch_ics(cfg: Config, src: SourceConfig) -> str:
     raw = src.raw
     if raw.get("path"):
         return resolve_path(cfg, raw["path"]).read_text(encoding="utf-8")
-    url = str(raw["url"]).strip()
+    return fetch_url(str(raw["url"]))
+
+
+def fetch_url(url: str) -> str:
+    """Download an iCal feed, with errors a person can act on."""
+    url = url.strip()
     if url.startswith("webcal://"):
         url = "https://" + url[len("webcal://"):]
-    resp = requests.get(url, timeout=60, headers={"User-Agent": USER_AGENT})
+    if not url.lower().startswith(("https://", "http://")):
+        raise ValueError(f"not a web link (it should start with https://): {url[:40]}")
+    try:
+        resp = requests.get(url, timeout=60, headers={"User-Agent": USER_AGENT})
+    except requests.RequestException as exc:
+        raise ValueError(f"could not reach the link ({exc.__class__.__name__})") from exc
+    if resp.status_code in (401, 403, 404):
+        raise ValueError(
+            f"the calendar service refused the link (HTTP {resp.status_code}). It may have "
+            "been reset or unpublished: copy a fresh ICS link"
+        )
     resp.raise_for_status()
     if "BEGIN:VCALENDAR" not in resp.text[:2000]:
-        raise ValueError("URL did not return an iCalendar (.ics) feed")
+        raise ValueError(
+            "the link opened a web page, not a calendar feed. Use the ICS link "
+            "(it usually ends in .ics), not the HTML link"
+        )
     return resp.text
 
 

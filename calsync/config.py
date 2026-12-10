@@ -77,7 +77,10 @@ class Config:
 def load_config(path: str | Path) -> Config:
     path = Path(path)
     if not path.exists():
-        raise ConfigError(f"Config file not found: {path}")
+        raise ConfigError(f"Config file not found: {path}. Run 'calsync setup' to create it.")
+    from .envfile import apply_env_file
+
+    apply_env_file(path)
     # utf-8-sig also accepts files saved by Windows Notepad with a byte-order mark
     data = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
     if data is None:

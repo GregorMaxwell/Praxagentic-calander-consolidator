@@ -1,7 +1,11 @@
 # Configuration reference
 
-The config is YAML. Any string may contain `${NAME}` (environment variable) or
-`${NAME:-default}`. A missing variable without a default is an error, so a
+The config is YAML. The easiest way to create and edit it is `calsync setup`.
+
+Any string may contain `${NAME}` or `${NAME:-default}`. Values come from
+`calsync.env` next to the config (one `NAME=value` per line; `calsync setup`
+writes it), then from environment variables. `calsync.env` wins when both
+have the same name. A missing value without a default is an error, so a
 forgotten secret fails loudly instead of silently.
 
 ## Top level

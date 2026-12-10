@@ -36,58 +36,70 @@ this folder. It is safe by design:
 - **How often** it should run (see step 5).
 
 Treat secret iCal links, passwords and tokens as secrets: they go in
-environment variables referenced as `${NAME}` in the config, never in the
-config file itself and never in git.
+`calsync.env` (or environment variables) referenced as `${NAME}` in the
+config, never in the config file itself, never in git, and never pasted into
+the chat.
 
 ### 2. Install
 
 ```bash
-pip install "calsync[all] @ git+https://github.com/GregorMaxwell/Praxagentic-calander-consolidator"
-# or, from this folder:
-pip install -e ".[all]"        # extras: caldav, google, microsoft, all
+git clone https://github.com/GregorMaxwell/Praxagentic-calander-consolidator
+cd Praxagentic-calander-consolidator
+python -m venv .venv && source .venv/bin/activate   # Windows: see docs/windows.md
+pip install -e ".[all]"
 ```
 
-If installing is not possible, run it in place: `python -m calsync ...` from
-this folder after `pip install -r requirements.txt`.
+On Windows, walk the user through `docs/windows.md`: it covers installing
+Python and Git, the PowerShell script-execution block, and opening a new
+window after installing.
 
-### 3. Write the config
-
-Run `calsync init calsync.yaml` and edit it, or write it directly. Every option
-is documented in `references/config-reference.md`. Target set-up (Google
-service account, Microsoft app registration, CalDAV app passwords) is in
-`references/providers.md`.
-
-Start with `target.type: ics_file` if the user wants to see the result before
-anything is written to a real calendar.
-
-### 4. Check, preview, then sync
+### 3. Run the guided set-up (preferred when the user has a terminal)
 
 ```bash
-calsync check -c calsync.yaml            # loads every source, writes nothing
-calsync sync  -c calsync.yaml --dry-run  # shows create/update/delete counts
-calsync sync  -c calsync.yaml            # does it
+calsync setup
 ```
 
-Add `--json` for machine-readable output. Always show the user the dry-run
-counts and get a yes before the first real sync into a live calendar. Exit
-codes: 0 ok, 1 a source or write failed, 2 config error, 3 stopped by the
-safety limit (re-run with `--force` only after the user confirms the deletes
-are expected).
+It asks for the target (and signs in to Outlook / lets them pick the
+calendar), then each source's label, ICS link and privacy level, tests every
+link immediately, catches common mistakes (HTML instead of ICS link,
+placeholder text, unpublished links), saves `calsync.yaml` plus the private
+`calsync.env`, previews, syncs and offers to schedule automatic runs. Re-running
+it shows every calendar's status and lets the user add, change or remove them.
+
+Tell the user to paste links **into the set-up prompts, not into the chat**.
+When giving commands with placeholders, say plainly that the whole placeholder
+must be replaced, and give one command per block.
+
+### 4. Or write the files directly (when Claude runs the commands)
+
+Write `calsync.yaml` (every option: `references/config-reference.md`) with
+`${NAME}` references, and put the values in `calsync.env` next to it as
+`NAME=value` lines. `calsync.env` is loaded automatically and wins over
+environment variables. Target set-up (Google service account, Microsoft app
+registration, CalDAV app passwords) is in `references/providers.md`. Then:
+
+```bash
+calsync check                # loads every source, writes nothing
+calsync sync --dry-run       # shows create/update/delete counts
+calsync sync                 # does it
+```
+
+Add `--json` for machine-readable output and `-v` for detail. Always show the
+user the dry-run counts and get a yes before the first real sync into a live
+calendar. Exit codes: 0 ok, 1 a source or write failed, 2 config error, 3
+stopped by the safety limit (re-run with `--force` only after the user
+confirms the deletes are expected: they are only ever calsync's own copies).
 
 ### 5. Keep it running
 
-Pick what suits the user:
-
-- **GitHub Actions (free, no computer needed)**: copy
+- **On the user's computer:** `calsync schedule` (every 30 minutes; Windows
+  Task Scheduler or cron). `calsync schedule --remove` stops it. Scheduled runs
+  use `--non-interactive` and write to `calsync.log`.
+- **GitHub Actions (computer can be off):** copy
   `.github/workflows/sync.example.yml` to `.github/workflows/sync.yml` in a
-  **private** copy of the repo, put the config in the repo with `${NAME}`
-  placeholders, and add each secret under Settings → Secrets and variables →
-  Actions. Works best with ics/CalDAV sources and a CalDAV, Google
-  service-account or Microsoft client-credentials target (no interactive sign-in).
-- **cron / Task Scheduler** on the user's own machine, e.g. every 15 minutes:
-  `*/15 * * * * cd ~/calsync && calsync sync -c calsync.yaml >> calsync.log 2>&1`
-- **A Claude scheduled task** that runs the sync command, where the session can
-  reach the network.
+  **private** copy of the repo, commit `calsync.yaml`, and add each
+  `calsync.env` line as an Actions secret. Needs a target without interactive
+  sign-in: CalDAV, Google service account, or Microsoft client credentials.
 
 ## Connector mode (no script)
 

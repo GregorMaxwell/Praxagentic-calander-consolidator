@@ -29,8 +29,8 @@ pytest
    and optionally `close`.
 2. Store the sync id, source name and content hash on each event so
    `list_managed` can return only calsync's own events.
-3. Register it in `calsync/targets/__init__.py` and `TARGET_TYPES` in
-   `calsync/config.py`.
+3. Register it in `calsync/targets/__init__.py`, `TARGET_TYPES` in
+   `calsync/config.py`, and `TARGET_CHOICES` in `calsync/setup_wizard.py`.
 4. Document set-up in `references/providers.md` and keys in
    `references/config-reference.md`.
 
