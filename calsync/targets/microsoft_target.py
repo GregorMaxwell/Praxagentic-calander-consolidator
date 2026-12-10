@@ -13,13 +13,18 @@ Mirrored events never include attendees, so nobody receives invitations.
 """
 from __future__ import annotations
 
+import logging
+
 from datetime import datetime, timezone
 
 import requests
 
 from ..config import Config, resolve_path
 from ..model import ManagedRef, MirrorEvent
+from ..sources import CALSYNC_NOTE_MARK
 from .base import Target
+
+log = logging.getLogger(__name__)
 
 GRAPH = "https://graph.microsoft.com/v1.0"
 # A fixed, calsync-specific extended property used to tag our events.
@@ -120,23 +125,34 @@ class MicrosoftTarget(Target):
     def list_managed(self, start: datetime, end: datetime) -> list[ManagedRef]:
         if self.cal_path is None:  # dry run, calendar not created yet
             return []
-        refs = []
+        refs, seen, tagged, untagged = [], 0, 0, 0
+        # No $select here: with $select, Graph can leave out the expanded
+        # extended property, which made calsync miss its own copies.
         url = (
             f"{self.cal_path}/calendarView"
             f"?startDateTime={start.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}"
             f"&endDateTime={end.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}"
-            f"&$top=500&$select=id"
+            f"&$top=200"
             f"&$expand=singleValueExtendedProperties($filter=id eq '{PROP_ID}')"
         )
         while url:
             data = self._req("GET", url)
             for item in data.get("value", []):
-                props = item.get("singleValueExtendedProperties") or []
-                if not props:
-                    continue
-                sync_id, source, h = (props[0].get("value", "").split("|") + ["", "", ""])[:3]
-                refs.append(ManagedRef(sync_id, source, h, handle=item["id"]))
+                seen += 1
+                props = [p for p in (item.get("singleValueExtendedProperties") or [])
+                         if p.get("id", "").lower() == PROP_ID.lower() and p.get("value")]
+                if props:
+                    sync_id, source, h = (props[0]["value"].split("|") + ["", "", ""])[:3]
+                    refs.append(ManagedRef(sync_id, source, h, handle=item["id"]))
+                    tagged += 1
+                elif CALSYNC_NOTE_MARK in (item.get("bodyPreview") or ""):
+                    # A calsync copy without a readable tag (e.g. made by an
+                    # older version). Give it no source so the sync removes it.
+                    refs.append(ManagedRef(f"untagged:{item['id']}", "", "", handle=item["id"]))
+                    untagged += 1
             url = data.get("@odata.nextLink")
+        log.info("Outlook: %d events in window, %d calsync copies, %d untagged copies",
+                 seen, tagged, untagged)
         return refs
 
     def _body(self, ev: MirrorEvent) -> dict:

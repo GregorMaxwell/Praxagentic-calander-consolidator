@@ -53,7 +53,7 @@ def main(argv=None) -> int:
     p_purge.add_argument("--yes", action="store_true", help="really delete (otherwise only counts)")
 
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING,
+    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
                         format="%(levelname)s %(name)s: %(message)s")
 
     if args.command == "init":
