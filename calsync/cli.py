@@ -82,6 +82,7 @@ def main(argv=None) -> int:
 
     from .targets import make_target
 
+    cfg.target["_dry_run"] = args.dry_run
     try:
         target = make_target(cfg)
         result = run_sync(cfg, target, dry_run=args.dry_run, force=args.force)

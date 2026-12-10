@@ -101,6 +101,14 @@ class MicrosoftTarget(Target):
             if (cal.get("name") or "").strip().casefold() == wanted:
                 return f"{self.base}/calendars/{cal['id']}"
         account = getattr(self, "account", "") or "the signed-in account"
+        if self.cfg.target.get("create_calendar", True):
+            if self.cfg.target.get("_dry_run"):
+                print(f"Outlook calendar '{name}' does not exist yet in {account}; "
+                      "a real sync will create it.", flush=True)
+                return None
+            created = self._req("POST", f"{self.base}/calendars", json={"name": name.strip()})
+            print(f"Created Outlook calendar '{created.get('name', name)}' in {account}.", flush=True)
+            return f"{self.base}/calendars/{created['id']}"
         found = ", ".join(f"'{c.get('name')}'" for c in cals) or "none"
         raise ValueError(
             f"Outlook calendar '{name}' not found in {account}. "
@@ -110,6 +118,8 @@ class MicrosoftTarget(Target):
 
     # -- Target interface ---------------------------------------------------
     def list_managed(self, start: datetime, end: datetime) -> list[ManagedRef]:
+        if self.cal_path is None:  # dry run, calendar not created yet
+            return []
         refs = []
         url = (
             f"{self.cal_path}/calendarView"

@@ -50,7 +50,7 @@ Common: `type` (`ics_file`, `caldav`, `google`, `microsoft`) and `reminders`
 | `ics_file` | `path` (default `consolidated.ics`), `calendar_name` |
 | `caldav` | `url`, `username`, `password`, and `calendar_name` or `calendar_url` |
 | `google` | `calendar_id` (default `primary`), `auth` (`service_account` or `oauth`), `service_account_json` / `service_account_file`, or `client_secrets_file` + `token_file` |
-| `microsoft` | `client_id`, `auth` (`device_code` or `client_credentials`), `tenant_id` (default `common`), `client_secret`, `user`, `calendar_name`, `token_cache_file` |
+| `microsoft` | `client_id`, `auth` (`device_code` or `client_credentials`), `tenant_id` (default `common`), `client_secret`, `user`, `calendar_name` (created if missing unless `create_calendar: false`), `token_cache_file` |
 
 ## How calsync recognises its own events
 
