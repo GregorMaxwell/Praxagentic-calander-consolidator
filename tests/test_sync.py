@@ -192,3 +192,40 @@ def test_env_vars_expand_and_missing_ones_error(tmp_path, monkeypatch):
     data["sources"][0]["path"] = "${NOT_SET_ANYWHERE}"
     with pytest.raises(ConfigError):
         parse_config(data)
+
+
+def test_copies_with_foreign_uids_are_not_mirrored_again(tmp_path):
+    """Outlook/Google give copies new UIDs; the calsync note must stop loops."""
+    ics = (FIX / "personal.ics").read_text().replace(
+        "DESCRIPTION:Private details",
+        "DESCRIPTION:Mirrored from 'work' by calsync.",
+    )
+    src = tmp_path / "target-feed.ics"
+    src.write_text(ics)
+    data = {"sources": [{"name": "loop", "type": "ics", "path": str(src)}],
+            "target": {"type": "ics_file", "path": str(tmp_path / "o.ics")}}
+    t = MemoryTarget()
+    run_sync(parse_config(data, tmp_path / "x.yaml"), t, now=NOW)
+    assert not any("Dentist" in n for n in summaries(t))
+
+
+def test_purge_removes_only_calsync_events(tmp_path):
+    from calsync.engine import purge
+
+    t = MemoryTarget()
+    cfg = make_cfg(tmp_path)
+    run_sync(cfg, t, now=NOW)
+    assert purge(cfg, t, yes=False, now=NOW)["deleted"] == 0 and t.events
+    out = purge(cfg, t, yes=True, now=NOW)
+    assert out["found"] == out["deleted"] > 0 and t.events == {}
+
+
+def test_titles_with_a_configured_prefix_are_not_copied_again(tmp_path):
+    feed = tmp_path / "feed.ics"
+    feed.write_text((FIX / "personal.ics").read_text().replace("SUMMARY:Dentist", "SUMMARY:[Work] Dentist"))
+    cfg = make_cfg(tmp_path)
+    cfg.sources[1].raw["path"] = str(feed)
+    cfg.sources[1].privacy = "full"
+    t = MemoryTarget()
+    run_sync(cfg, t, now=NOW)
+    assert not any("Dentist" in n for n in summaries(t))

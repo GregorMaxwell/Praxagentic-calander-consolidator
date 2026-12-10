@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from .config import ConfigError, load_config
-from .engine import SafetyAbort, collect, run_sync, window
+from .engine import SafetyAbort, collect, purge, run_sync, window
 
 EXAMPLE = Path(__file__).resolve().parent / "config.example.yaml"
 
@@ -48,6 +48,10 @@ def main(argv=None) -> int:
             p.add_argument("--dry-run", action="store_true", help="show the plan without writing")
             p.add_argument("--force", action="store_true", help="allow more deletes than safety.max_deletes")
 
+    p_purge = sub.add_parser("purge", help="delete every event calsync created in the target")
+    p_purge.add_argument("-c", "--config", default="calsync.yaml")
+    p_purge.add_argument("--yes", action="store_true", help="really delete (otherwise only counts)")
+
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING,
                         format="%(levelname)s %(name)s: %(message)s")
@@ -81,6 +85,23 @@ def main(argv=None) -> int:
         return 0 if all(r.ok for r in results) else 1
 
     from .targets import make_target
+
+    if args.command == "purge":
+        cfg.target["_dry_run"] = not args.yes
+        try:
+            target = make_target(cfg)
+            out = purge(cfg, target, yes=args.yes)
+        except Exception as exc:  # noqa: BLE001
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if args.yes:
+            print(f"Deleted {out['deleted']} of {out['found']} calsync copies. Your own events were not touched.")
+        else:
+            print(f"Found {out['found']} calsync copies in the target. Nothing deleted. "
+                  f"Run again with --yes to delete them (your own events are never touched).")
+        for err in out["errors"]:
+            print(f"  ! {err['event']}: {err['error']}")
+        return 1 if out["errors"] else 0
 
     cfg.target["_dry_run"] = args.dry_run
     try:

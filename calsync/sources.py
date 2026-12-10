@@ -17,6 +17,7 @@ from .model import UID_SUFFIX, MirrorEvent, iso
 log = logging.getLogger(__name__)
 
 USER_AGENT = "calsync/0.1"
+CALSYNC_NOTE_MARK = "by calsync."
 
 def calendar_name(cal) -> str:
     """Display name of a caldav calendar across caldav library versions."""
@@ -105,12 +106,17 @@ def extract_events(
     window_end: datetime,
     tz: ZoneInfo,
     dedupe: bool,
+    copy_prefixes: tuple = (),
 ) -> list[MirrorEvent]:
+    """copy_prefixes: titles starting with any of these are calsync copies; skip them."""
     events: list[MirrorEvent] = []
     for text in ics_texts:
         cal = icalendar.Calendar.from_ical(text)
         occurrences = recurring_ical_events.of(cal).between(window_start, window_end)
         for comp in occurrences:
+            title = str(comp.get("SUMMARY", "")).strip()
+            if copy_prefixes and title.startswith(copy_prefixes):
+                continue
             ev = _component_to_event(comp, src, tz, dedupe)
             if ev is not None:
                 events.append(ev)
@@ -120,8 +126,11 @@ def extract_events(
 def _component_to_event(comp, src: SourceConfig, tz: ZoneInfo, dedupe: bool):
     uid = str(comp.get("UID", "")).strip()
 
-    # Loop prevention: never mirror an event calsync itself created.
+    # Loop prevention: never mirror an event calsync itself created. Google and
+    # Outlook give our copies their own UIDs, so also look for calsync's note.
     if uid.endswith(UID_SUFFIX) or comp.get("X-CALSYNC-SOURCE") is not None:
+        return None
+    if CALSYNC_NOTE_MARK in str(comp.get("DESCRIPTION", "")):
         return None
 
     status = str(comp.get("STATUS", "CONFIRMED")).upper()
@@ -178,7 +187,7 @@ def _component_to_event(comp, src: SourceConfig, tz: ZoneInfo, dedupe: bool):
         description, url = "", ""
 
     if src.add_source_note:
-        note = f"Mirrored from '{src.name}' by calsync."
+        note = f"Mirrored from '{src.name}' {CALSYNC_NOTE_MARK}"
         description = f"{description}\n\n{note}".strip()
 
     if not uid:

@@ -72,10 +72,11 @@ def collect(cfg: Config, start: datetime, end: datetime, fetch=fetch_ics_texts):
     desired: dict[str, MirrorEvent] = {}
     results: list[SourceResult] = []
     duplicates = 0
+    prefixes = tuple(s.prefix.strip() for s in cfg.sources if s.prefix.strip())
     for src in cfg.sources:  # config order = priority when de-duplicating
         try:
             texts = fetch(cfg, src, start, end)
-            events = extract_events(texts, src, start, end, cfg.timezone, cfg.dedupe)
+            events = extract_events(texts, src, start, end, cfg.timezone, cfg.dedupe, prefixes)
         except Exception as exc:  # noqa: BLE001 - one bad source must not stop the rest
             log.error("Source '%s' failed: %s", src.name, exc)
             results.append(SourceResult(src.name, ok=False, error=str(exc)))
@@ -166,3 +167,16 @@ def run_sync(cfg: Config, target, dry_run=False, force=False, now=None, fetch=fe
     result = apply_plan(plan, target, cfg, dry_run=dry_run, force=force)
     result["window"] = {"start": start.isoformat(), "end": end.isoformat()}
     return result
+
+
+def purge(cfg: Config, target, yes: bool = False, now: datetime | None = None) -> dict:
+    """Delete every event calsync created in the target (2 years back to 5 years ahead)."""
+    now = now or datetime.now(timezone.utc)
+    start, end = now - timedelta(days=730), now + timedelta(days=1825)
+    refs = target.list_managed(start, end)
+    errors = []
+    if yes:
+        for ref in refs:
+            _try(errors, "delete", ref.sync_id, target.delete, ref)
+        target.close()
+    return {"found": len(refs), "deleted": len(refs) - len(errors) if yes else 0, "errors": errors}

@@ -74,6 +74,9 @@ target:
   service_account_json: ${GOOGLE_SERVICE_ACCOUNT_JSON}
 ```
 
+To remove every copy calsync has ever made (your own events are untouched):
+`calsync purge -c calsync.yaml` to count them, then add `--yes` to delete.
+
 - Where to find each provider's iCal link and how to set up each target:
   [references/providers.md](references/providers.md)
 - Every option: [references/config-reference.md](references/config-reference.md)

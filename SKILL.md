@@ -107,5 +107,11 @@ script for anything recurring; connector mode suits one-off consolidation.
 - **Wrong times on events without a time zone**: set `timezone:` in the config.
 - **Duplicates of the same meeting**: keep `dedupe: true`; the first source
   listed wins.
+- **Duplicates in the target**: run `calsync sync --dry-run`. If it plans to
+  create everything again, calsync is not finding its earlier copies: report a
+  bug. Otherwise a source is probably the target calendar itself; remove it.
+  `calsync purge -c calsync.yaml` counts every calsync copy, and
+  `calsync purge -c calsync.yaml --yes` deletes them all (never the user's own
+  events), so the next sync starts clean.
 - **Everything would be deleted**: almost always a broken or empty source. Run
   `calsync check` and fix the source before using `--force`.
