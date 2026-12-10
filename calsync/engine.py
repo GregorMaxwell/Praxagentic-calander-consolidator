@@ -173,7 +173,16 @@ def purge(cfg: Config, target, yes: bool = False, now: datetime | None = None) -
     """Delete every event calsync created in the target (2 years back to 5 years ahead)."""
     now = now or datetime.now(timezone.utc)
     start, end = now - timedelta(days=730), now + timedelta(days=1825)
-    refs = target.list_managed(start, end)
+    # Ask in one-year slices: some services cap the range of a single query.
+    refs, handles, cursor = [], set(), start
+    while cursor < end:
+        nxt = min(cursor + timedelta(days=365), end)
+        for ref in target.list_managed(cursor, nxt):
+            key = repr(ref.handle) if not isinstance(ref.handle, (str, int)) else ref.handle
+            if key not in handles:
+                handles.add(key)
+                refs.append(ref)
+        cursor = nxt
     errors = []
     if yes:
         for ref in refs:

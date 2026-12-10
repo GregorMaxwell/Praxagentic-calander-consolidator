@@ -34,21 +34,23 @@ def _print_human(result: dict) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="calsync", description="Consolidate many calendars into one.")
     parser.add_argument("-v", "--verbose", action="store_true")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_init = sub.add_parser("init", help="write an example config file")
+    p_init = sub.add_parser("init", help="write an example config file", parents=[common])
     p_init.add_argument("path", nargs="?", default="calsync.yaml")
 
     for name, helptext in (("check", "validate config and load every source (no writes)"),
                            ("sync", "mirror all sources into the target calendar")):
-        p = sub.add_parser(name, help=helptext)
+        p = sub.add_parser(name, help=helptext, parents=[common])
         p.add_argument("-c", "--config", default="calsync.yaml")
         p.add_argument("--json", action="store_true", help="machine-readable output")
         if name == "sync":
             p.add_argument("--dry-run", action="store_true", help="show the plan without writing")
             p.add_argument("--force", action="store_true", help="allow more deletes than safety.max_deletes")
 
-    p_purge = sub.add_parser("purge", help="delete every event calsync created in the target")
+    p_purge = sub.add_parser("purge", help="delete every event calsync created in the target", parents=[common])
     p_purge.add_argument("-c", "--config", default="calsync.yaml")
     p_purge.add_argument("--yes", action="store_true", help="really delete (otherwise only counts)")
 
