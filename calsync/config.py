@@ -78,7 +78,12 @@ def load_config(path: str | Path) -> Config:
     path = Path(path)
     if not path.exists():
         raise ConfigError(f"Config file not found: {path}")
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    # utf-8-sig also accepts files saved by Windows Notepad with a byte-order mark
+    data = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+    if data is None:
+        raise ConfigError(
+            f"{path} is empty. Add your sources and target (run 'calsync init' for an example), then save the file."
+        )
     if not isinstance(data, dict):
         raise ConfigError("Config must be a YAML mapping")
     return parse_config(data, path)
