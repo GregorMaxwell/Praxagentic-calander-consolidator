@@ -31,6 +31,7 @@ class MicrosoftTarget(Target):
         t = cfg.target
         self.cfg = cfg
         self.reminders = t.get("reminders", "none")
+        self.account = t.get("user", "")
         self.session = requests.Session()
         self.session.headers["Authorization"] = f"Bearer {self._token()}"
         self.session.headers["Prefer"] = 'outlook.timezone="UTC"'
@@ -71,6 +72,9 @@ class MicrosoftTarget(Target):
                     raise RuntimeError(f"Could not start device sign-in: {flow}")
                 print(flow["message"], flush=True)
                 result = app.acquire_token_by_device_flow(flow)
+            signed_in = app.get_accounts()
+            if signed_in:
+                self.account = signed_in[0].get("username", "")
             if cache.has_state_changed:
                 cache_path.write_text(cache.serialize(), encoding="utf-8")
         if "access_token" not in result:
@@ -96,8 +100,7 @@ class MicrosoftTarget(Target):
         for cal in cals:
             if (cal.get("name") or "").strip().casefold() == wanted:
                 return f"{self.base}/calendars/{cal['id']}"
-        me = self._req("GET", f"{self.base}?$select=userPrincipalName,mail")
-        account = me.get("mail") or me.get("userPrincipalName") or "this account"
+        account = getattr(self, "account", "") or "the signed-in account"
         found = ", ".join(f"'{c.get('name')}'" for c in cals) or "none"
         raise ValueError(
             f"Outlook calendar '{name}' not found in {account}. "
