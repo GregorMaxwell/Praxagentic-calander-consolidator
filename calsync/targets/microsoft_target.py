@@ -87,11 +87,23 @@ class MicrosoftTarget(Target):
     def _calendar_path(self, name: str | None) -> str:
         if not name:
             return f"{self.base}/calendar"
-        data = self._req("GET", f"{self.base}/calendars?$top=100")
-        for cal in data.get("value", []):
-            if cal.get("name") == name:
+        cals, url = [], f"{self.base}/calendars?$top=100&$select=id,name,owner"
+        while url:
+            data = self._req("GET", url)
+            cals.extend(data.get("value", []))
+            url = data.get("@odata.nextLink")
+        wanted = name.strip().casefold()
+        for cal in cals:
+            if (cal.get("name") or "").strip().casefold() == wanted:
                 return f"{self.base}/calendars/{cal['id']}"
-        raise ValueError(f"Outlook calendar '{name}' not found")
+        me = self._req("GET", f"{self.base}?$select=userPrincipalName,mail")
+        account = me.get("mail") or me.get("userPrincipalName") or "this account"
+        found = ", ".join(f"'{c.get('name')}'" for c in cals) or "none"
+        raise ValueError(
+            f"Outlook calendar '{name}' not found in {account}. "
+            f"Calendars found: {found}. Check the spelling of calendar_name, "
+            f"or sign in with the account that owns the calendar."
+        )
 
     # -- Target interface ---------------------------------------------------
     def list_managed(self, start: datetime, end: datetime) -> list[ManagedRef]:
