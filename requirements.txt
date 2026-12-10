@@ -1,0 +1,13 @@
+# Core
+icalendar>=6.0
+recurring-ical-events>=3.0
+requests>=2.31
+PyYAML>=6.0
+# CalDAV sources/targets
+caldav>=1.3
+# Google Calendar target
+google-api-python-client>=2.100
+google-auth>=2.23
+google-auth-oauthlib>=1.1
+# Microsoft 365 / Outlook target
+msal>=1.24

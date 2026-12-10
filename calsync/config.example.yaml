@@ -1,0 +1,85 @@
+# calsync configuration
+#
+# Secrets (secret calendar links, passwords, tokens) should come from
+# environment variables using ${NAME}. Never commit real secrets to git.
+# Full reference: references/config-reference.md
+
+# Time zone used for "floating" times that have no zone attached.
+timezone: Europe/London
+
+# Which events to manage. Events outside this window are never touched.
+window:
+  past_days: 7
+  future_days: 90
+
+# If the same meeting appears in two sources (e.g. you were invited on both
+# your work and personal address), keep one copy. The first source listed wins.
+dedupe: true
+
+# If a source is removed from this file, delete its copies from the target.
+prune_removed_sources: true
+
+safety:
+  # Stop rather than delete more than this many events in one run.
+  max_deletes: 100
+
+sources:
+  # Any calendar that offers an iCal / .ics link: Google, Outlook, iCloud,
+  # Proton, Fastmail, Calendly, Teamup, school or sports club calendars...
+  - name: work
+    type: ics
+    url: ${WORK_CALENDAR_ICS_URL}
+    prefix: "[Work] "
+    privacy: full          # full | title | busy
+
+  - name: personal
+    type: ics
+    url: ${PERSONAL_CALENDAR_ICS_URL}
+    prefix: "[Personal] "
+    privacy: busy          # shows as "Busy" with no details
+    busy_label: "Personal"
+
+  # A CalDAV account (iCloud, Fastmail, Nextcloud...). Read-only here.
+  # - name: family
+  #   type: caldav
+  #   url: https://caldav.icloud.com
+  #   username: ${ICLOUD_USERNAME}
+  #   password: ${ICLOUD_APP_PASSWORD}   # an app-specific password
+  #   calendars: ["Family"]
+  #   prefix: "[Family] "
+
+  # A local file also works:
+  # - name: club
+  #   type: ics
+  #   path: ./club.ics
+  #   skip_all_day: true
+  #   exclude_keywords: ["cancelled", "optional"]
+
+# Where everything ends up. Pick ONE of the target blocks below.
+target:
+  # Start with a local file to see the result safely:
+  type: ics_file
+  path: consolidated.ics
+  calendar_name: "All my calendars"
+
+  # --- Google Calendar ---
+  # type: google
+  # calendar_id: you@gmail.com          # or a secondary calendar's ID
+  # auth: service_account               # or: oauth
+  # service_account_json: ${GOOGLE_SERVICE_ACCOUNT_JSON}
+  # reminders: none                     # none | default
+
+  # --- Outlook / Microsoft 365 ---
+  # type: microsoft
+  # client_id: ${MS_CLIENT_ID}
+  # auth: device_code                   # or: client_credentials
+  # tenant_id: common                   # your tenant ID for work accounts
+  # calendar_name: "Consolidated"       # omit to use the default calendar
+  # reminders: none
+
+  # --- CalDAV (iCloud, Fastmail, Nextcloud...) ---
+  # type: caldav
+  # url: https://caldav.fastmail.com/dav/
+  # username: ${CALDAV_USERNAME}
+  # password: ${CALDAV_PASSWORD}
+  # calendar_name: "Consolidated"

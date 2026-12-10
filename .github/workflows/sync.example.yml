@@ -1,0 +1,52 @@
+# Scheduled calendar sync.
+#
+# To use: in a PRIVATE copy of this repository, rename this file to sync.yml,
+# commit your calsync.yaml (with ${NAME} placeholders only, no secrets; remove
+# "calsync.yaml" from .gitignore in your private copy), and add each secret
+# under Settings -> Secrets and variables -> Actions. Then list them under
+# "env" below.
+#
+# Best with targets that need no interactive sign-in: caldav, google with a
+# service account, or microsoft with client_credentials.
+
+name: Calendar sync
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 minutes (GitHub may delay scheduled runs)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview only"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calsync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ".[all]"
+      - name: Sync
+        env:
+          # One line per secret your calsync.yaml references:
+          WORK_CALENDAR_ICS_URL: ${{ secrets.WORK_CALENDAR_ICS_URL }}
+          PERSONAL_CALENDAR_ICS_URL: ${{ secrets.PERSONAL_CALENDAR_ICS_URL }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            calsync sync -c calsync.yaml --dry-run
+          else
+            calsync sync -c calsync.yaml
+          fi
