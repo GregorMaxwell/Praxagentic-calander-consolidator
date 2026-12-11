@@ -1,6 +1,7 @@
 # Scheduled calendar sync.
 #
-# To use: in a PRIVATE copy of this repository, rename this file to sync.yml,
+# To use: in a PRIVATE copy of this repository, copy this file to
+# .github/workflows/sync.yml. (It lives in docs/ so it never runs here.) Then
 # commit your calsync.yaml (with ${NAME} placeholders only, no secrets; remove
 # "calsync.yaml" from .gitignore in your private copy), and add each secret
 # under Settings -> Secrets and variables -> Actions. Then list them under

@@ -111,7 +111,7 @@ provider set-up is in [references/providers.md](references/providers.md).
 ## Run it in the cloud instead
 
 **GitHub Actions (free, works with your computer off):** create a **private**
-repository from this one, copy `.github/workflows/sync.example.yml` to
+repository from this one, copy `docs/sync-workflow.example.yml` to
 `.github/workflows/sync.yml`, commit your `calsync.yaml` (it holds no links),
 and add each line of your `calsync.env` as a secret under *Settings → Secrets
 and variables → Actions*. Use a target that needs no interactive sign-in:

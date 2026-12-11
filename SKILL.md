@@ -96,7 +96,7 @@ confirms the deletes are expected: they are only ever calsync's own copies).
   Task Scheduler or cron). `calsync schedule --remove` stops it. Scheduled runs
   use `--non-interactive` and write to `calsync.log`.
 - **GitHub Actions (computer can be off):** copy
-  `.github/workflows/sync.example.yml` to `.github/workflows/sync.yml` in a
+  `docs/sync-workflow.example.yml` to `.github/workflows/sync.yml` in a
   **private** copy of the repo, commit `calsync.yaml`, and add each
   `calsync.env` line as an Actions secret. Needs a target without interactive
   sign-in: CalDAV, Google service account, or Microsoft client credentials.
